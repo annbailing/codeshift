@@ -3,6 +3,7 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import simpleGit, { SimpleGit } from 'simple-git';
 import { config } from '../config';
+import { migrateService } from './migrate.service';
 
 export interface ProjectData {
   id: string;
@@ -183,6 +184,14 @@ export class ProjectService {
     // 操作中的项目不可删除
     if (project.status === 'cloning') {
       const err: any = new Error('项目正在克隆中，无法删除');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    // 检查是否有进行中的迁移任务
+    const activeMigration = migrateService.getActiveByProjectId(id);
+    if (activeMigration) {
+      const err: any = new Error('项目有正在进行的迁移任务，无法删除');
       err.statusCode = 400;
       throw err;
     }

@@ -173,9 +173,9 @@ export class MigrateService {
         newFilePath = filePath.replace(/\.jsx?$/, '.tsx');
         break;
       case 'commonjs-to-esm':
-        // 只做CommonJS→ESM转换
+        // 只做CommonJS→ESM转换，保持原扩展名
         result = await transformer.transformCommonJSToESMOnly(content, filePath);
-        newFilePath = filePath.replace(/\.jsx?$/, '.js'); // ESM保持.js扩展名
+        newFilePath = filePath; // 保持原扩展名（.js 或 .jsx）
         break;
       case 'ai-assisted':
         // AI辅助迁移：使用AI生成的迁移计划
@@ -231,6 +231,12 @@ export class MigrateService {
           fs.mkdirSync(dir, { recursive: true });
         }
         fs.writeFileSync(fullPath, result.transformedCode, 'utf-8');
+
+        // 扩展名改变时删除原文件（如 .js→.tsx），避免重复
+        const oldFullPath = path.join(project.localPath, filePath);
+        if (fullPath !== oldFullPath && fs.existsSync(oldFullPath)) {
+          fs.unlinkSync(oldFullPath);
+        }
       }
     }
 
@@ -253,6 +259,18 @@ export class MigrateService {
   }
 
   /**
+   * 获取项目正在进行中的迁移任务
+   */
+  getActiveByProjectId(projectId: string): MigrationData | undefined {
+    for (const migration of migrations.values()) {
+      if (migration.projectId === projectId && (migration.status === 'running' || migration.status === 'pending')) {
+        return migration;
+      }
+    }
+    return undefined;
+  }
+
+  /**
    * 回滚迁移
    */
   async rollback(migrationId: string): Promise<void> {
@@ -270,17 +288,28 @@ export class MigrateService {
       throw err;
     }
 
-    // 删除新生成的文件
+    // 回滚：恢复原始文件
     const project = projectService.getById(migration.projectId);
     if (project?.localPath) {
       for (const result of migration.results) {
-        if (result.status === 'success' && result.transformedCode) {
-          // 根据迁移类型决定新文件扩展名
-          const newExt = migration.type === 'commonjs-to-esm' ? '.js' : '.tsx';
-          const newFilePath = result.filePath.replace(/\.[^.]+$/, newExt);
-          const fullPath = path.join(project.localPath, newFilePath);
-          if (fs.existsSync(fullPath)) {
-            fs.unlinkSync(fullPath);
+        if (result.status === 'success' && result.originalCode) {
+          // commonjs-to-esm：新文件和原文件同名，用原始内容覆盖
+          // js-to-ts / jsx-to-tsx：新文件是 .tsx，需要删除并恢复原文件
+          if (migration.type === 'commonjs-to-esm') {
+            const fullPath = path.join(project.localPath, result.filePath);
+            fs.writeFileSync(fullPath, result.originalCode, 'utf-8');
+          } else {
+            // 删除 .tsx 新文件
+            const newFilePath = result.filePath.replace(/\.jsx?$/, '.tsx');
+            const newFullPath = path.join(project.localPath, newFilePath);
+            if (fs.existsSync(newFullPath)) {
+              fs.unlinkSync(newFullPath);
+            }
+            // 恢复原文件（迁移时已删除）
+            const oldFullPath = path.join(project.localPath, result.filePath);
+            if (!fs.existsSync(oldFullPath) && result.originalCode) {
+              fs.writeFileSync(oldFullPath, result.originalCode, 'utf-8');
+            }
           }
         }
       }

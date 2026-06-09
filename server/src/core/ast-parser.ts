@@ -204,7 +204,7 @@ export class ASTParser {
     const variables: VariableInfo[] = [];
 
     sourceFile.getVariableStatements().forEach(stmt => {
-      const isConst = stmt.getDeclarationKind() === (ts as any).VariableDeclarationKind?.Const;
+      const isConst = stmt.getDeclarationKind().toString() === 'const';
       const isExported = stmt.isExported();
 
       stmt.getDeclarations().forEach(decl => {

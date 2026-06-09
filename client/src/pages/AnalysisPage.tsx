@@ -13,6 +13,7 @@ function AnalysisPage() {
   const [analyzing, setAnalyzing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchProjects();
@@ -26,6 +27,7 @@ function AnalysisPage() {
       setProjects(Array.isArray(list) ? list.filter((p: Project) => p.status === 'ready') : []);
     } catch (error) {
       console.error('获取项目列表失败:', error);
+      setError('获取项目列表失败，请检查后端服务是否启动');
     } finally {
       setLoading(false);
     }
@@ -49,6 +51,13 @@ function AnalysisPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">代码分析</h1>
+
+      {/* 错误提示 */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+          <p className="text-red-600">{error}</p>
+        </div>
+      )}
 
       {/* 分析表单 */}
       <div className="bg-white shadow rounded-lg p-6 mb-6">

@@ -141,6 +141,12 @@ export class CodeTransformer {
       'export default '
     );
 
+    // module.exports.xxx = yyy → export const xxx = yyy（命名导出）
+    result = result.replace(
+      /module\.exports\.(\w+)\s*=\s*/g,
+      'export const $1 = '
+    );
+
     // exports.xxx = xxx → export const xxx = （排除 module.exports.xxx）
     result = result.replace(
       /(?<!module\.)exports\.(\w+)\s*=\s*/g,
@@ -272,7 +278,7 @@ export class CodeTransformer {
     }
 
     // 根据参数名推断（无论命名函数还是匿名函数都适用）
-    if (paramName === 'err' || paramName === 'error') return 'Error';
+    if (paramName === 'err' || paramName === 'error') return 'Error | null';
     if (paramName === 'data' || paramName === 'result') return 'any';
     if (paramName === 'req') return 'Request';
     if (paramName === 'res') return 'Response';

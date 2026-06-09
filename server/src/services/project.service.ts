@@ -3,7 +3,6 @@ import * as path from 'path';
 import { randomUUID } from 'crypto';
 import simpleGit, { SimpleGit } from 'simple-git';
 import { config } from '../config';
-import { migrateService } from './migrate.service';
 
 export interface ProjectData {
   id: string;
@@ -96,7 +95,7 @@ export class ProjectService {
       name,
       repoUrl,
       type: isLocal ? 'local' : 'github',
-      status: isLocal ? 'pending' : 'pending',
+      status: 'pending',
       createdAt: new Date().toISOString(),
     };
 
@@ -188,7 +187,8 @@ export class ProjectService {
       throw err;
     }
 
-    // 检查是否有进行中的迁移任务
+    // 检查是否有进行中的迁移任务（延迟导入避免循环依赖）
+    const { migrateService } = require('./migrate.service');
     const activeMigration = migrateService.getActiveByProjectId(id);
     if (activeMigration) {
       const err: any = new Error('项目有正在进行的迁移任务，无法删除');
@@ -256,13 +256,17 @@ export class ProjectService {
 
     list.forEach(file => {
       const filePath = path.join(dir, file);
-      const stat = fs.statSync(filePath);
+      try {
+        const stat = fs.statSync(filePath);
 
-      // 跳过隐藏目录、node_modules、符号链接
-      if (stat.isDirectory() && !file.startsWith('.') && file !== 'node_modules' && !stat.isSymbolicLink()) {
-        results.push(...this.walkDir(filePath, depth + 1));
-      } else if (stat.isFile()) {
-        results.push(filePath);
+        // 跳过隐藏目录、node_modules、符号链接
+        if (stat.isDirectory() && !file.startsWith('.') && file !== 'node_modules' && !stat.isSymbolicLink()) {
+          results.push(...this.walkDir(filePath, depth + 1));
+        } else if (stat.isFile()) {
+          results.push(filePath);
+        }
+      } catch (e) {
+        // 文件在遍历过程中被删除，跳过
       }
     });
 

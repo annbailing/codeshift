@@ -44,7 +44,7 @@ export class CodeTransformer {
   /**
    * JS转TS主函数
    */
-  async transformJSToTS(code: string, filePath: string): Promise<TransformResult> {
+  async transformJSToTS(code: string, filePath: string, convertModule: boolean = true): Promise<TransformResult> {
     const changes: ChangeInfo[] = [];
     const errors: string[] = [];
     const stats = {
@@ -55,11 +55,14 @@ export class CodeTransformer {
     };
 
     try {
-      // 预处理：CommonJS转换为ES模块
-      let processedCode = this.convertCommonJSToESM(code);
-      if (processedCode !== code) {
-        changes.push({ type: 'convert-module', description: 'CommonJS转换为ES模块' });
-        stats.importsConverted++;
+      // 预处理：CommonJS转换为ES模块（可选）
+      let processedCode = code;
+      if (convertModule) {
+        processedCode = this.convertCommonJSToESM(code);
+        if (processedCode !== code) {
+          changes.push({ type: 'convert-module', description: 'CommonJS转换为ES模块' });
+          stats.importsConverted++;
+        }
       }
 
       // 创建源文件
@@ -115,7 +118,15 @@ export class CodeTransformer {
    * CommonJS转换为ES模块
    */
   private convertCommonJSToESM(code: string): string {
-    let result = code;
+    // 先提取字符串和注释，避免被正则修改
+    const placeholders: string[] = [];
+    let result = code.replace(
+      /(`[\s\S]*?`|'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|\/\/.*$|\/\*[\s\S]*?\*\/)/gm,
+      (match) => {
+        placeholders.push(match);
+        return `__PLACEHOLDER_${placeholders.length - 1}__`;
+      }
+    );
 
     // const/let/var xxx = require('xxx') → import xxx from 'xxx'
     result = result.replace(
@@ -152,6 +163,9 @@ export class CodeTransformer {
       /(?<!module\.)exports\.(\w+)\s*=\s*/g,
       'export const $1 = '
     );
+
+    // 恢复字符串和注释
+    result = result.replace(/__PLACEHOLDER_(\d+)__/g, (_, index) => placeholders[parseInt(index)]);
 
     return result;
   }
@@ -292,8 +306,6 @@ export class CodeTransformer {
    */
   private addVariableTypes(sourceFile: SourceFile, changes: ChangeInfo[], stats: any): void {
     sourceFile.getVariableStatements().forEach(stmt => {
-      if (stmt.isExported()) return; // 跳过导出的变量
-
       stmt.getDeclarations().forEach(decl => {
         if (!decl.getTypeNode() && decl.getInitializer()) {
           const type = this.inferTypeFromInitializer(decl.getInitializer());
@@ -496,17 +508,20 @@ export class CodeTransformer {
       const callExpr = initializer as CallExpression;
       const expr = callExpr.getExpression().getText();
 
-      // 常见函数的返回类型
-      if (expr === 'Array' || expr.includes('Array')) return 'any[]';
+      // 常见函数的返回类型（精确匹配）
+      if (expr === 'Array' || expr === 'Array.from') return 'any[]';
+      if (expr === 'Array.isArray') return 'boolean';
       if (expr === 'Object') return 'Record<string, any>';
-      if (expr.includes('JSON.parse')) return 'any';
-      if (expr.includes('parseInt') || expr.includes('parseFloat')) return 'number';
-      if (expr.includes('String')) return 'string';
-      if (expr.includes('Number')) return 'number';
-      if (expr.includes('Boolean')) return 'boolean';
+      if (expr === 'Object.keys') return 'string[]';
+      if (expr === 'Object.values') return 'any[]';
+      if (expr === 'JSON.parse') return 'any';
+      if (expr === 'parseInt' || expr === 'parseFloat') return 'number';
+      if (expr === 'String') return 'string';
+      if (expr === 'Number') return 'number';
+      if (expr === 'Boolean') return 'boolean';
 
       // Promise
-      if (expr.includes('Promise')) return 'Promise<any>';
+      if (expr === 'Promise.resolve' || expr === 'Promise.reject') return 'Promise<any>';
     }
 
     // 箭头函数
@@ -552,8 +567,9 @@ export class CodeTransformer {
     const result: string[] = [];
 
     for (const line of lines) {
-      if (line.startsWith('import ')) {
-        const importKey = line.trim();
+      if (line.trimStart().startsWith('import ')) {
+        // 标准化比较：去除分号、多余空格、引号差异
+        const importKey = line.trim().replace(/;$/, '').replace(/\s+/g, ' ').replace(/['"]/g, "'");
         if (!imports.has(importKey)) {
           imports.add(importKey);
           result.push(line);

@@ -36,6 +36,9 @@ export interface MigrationResult {
 const MAX_MIGRATIONS = 50;
 const migrations: Map<string, MigrationData> = new Map();
 
+// 项目级迁移锁：同一项目同时只能有一个迁移任务运行
+const projectLocks: Set<string> = new Set();
+
 export class MigrateService {
   /**
    * 清理过期的迁移记录
@@ -100,6 +103,14 @@ export class MigrateService {
       throw err;
     }
 
+    // 检查项目级锁
+    if (projectLocks.has(migration.projectId)) {
+      const err: any = new Error('该项目已有迁移任务正在执行，请等待完成后再试');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    projectLocks.add(migration.projectId);
     migration.status = 'running';
 
     try {
@@ -131,6 +142,8 @@ export class MigrateService {
     } catch (error) {
       migration.status = 'error';
       throw error;
+    } finally {
+      projectLocks.delete(migration.projectId);
     }
   }
 
@@ -169,7 +182,7 @@ export class MigrateService {
         break;
       case 'jsx-to-tsx':
         // 只做JSX→TSX转换（添加类型但不做模块转换）
-        result = await transformer.transformJSToTS(content, filePath);
+        result = await transformer.transformJSToTS(content, filePath, false);
         newFilePath = filePath.replace(/\.jsx?$/, '.tsx');
         break;
       case 'commonjs-to-esm':

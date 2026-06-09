@@ -98,7 +98,9 @@ function MigrationPage() {
               onChange={(e) => setType(e.target.value)}
               className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2"
             >
-              <option value="js-to-ts">JavaScript → TypeScript</option>
+              <option value="js-to-ts">JavaScript → TypeScript（完整转换）</option>
+              <option value="jsx-to-tsx">JSX → TSX（仅类型标注）</option>
+              <option value="commonjs-to-esm">CommonJS → ES Modules</option>
               <option value="ai-assisted">AI辅助转换</option>
             </select>
           </div>

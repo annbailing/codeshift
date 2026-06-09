@@ -1,0 +1,33 @@
+{
+  "name": "codeshift-server",
+  "version": "1.0.0",
+  "description": "CodeShift 后端服务",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "ts-node-dev --respawn --transpile-only src/index.ts",
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "test": "vitest"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "helmet": "^7.1.0",
+    "dotenv": "^16.3.1",
+    "ts-morph": "^20.0.0",
+    "@babel/parser": "^7.23.0",
+    "@babel/traverse": "^7.23.0",
+    "simple-git": "^3.20.0",
+    "openai": "^4.20.0",
+    "multer": "^1.4.5-lts.1",
+    "express-rate-limit": "^7.1.4"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.2",
+    "@types/express": "^4.17.21",
+    "@types/cors": "^2.8.17",
+    "@types/multer": "^1.4.11",
+    "ts-node-dev": "^2.0.0",
+    "vitest": "^0.34.6"
+  }
+}

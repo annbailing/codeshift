@@ -270,12 +270,14 @@ export class MigrateService {
       throw err;
     }
 
-    // 删除新生成的.tsx文件
+    // 删除新生成的文件
     const project = projectService.getById(migration.projectId);
     if (project?.localPath) {
       for (const result of migration.results) {
         if (result.status === 'success' && result.transformedCode) {
-          const newFilePath = result.filePath.replace(/\.jsx?$/, '.tsx');
+          // 根据迁移类型决定新文件扩展名
+          const newExt = migration.type === 'commonjs-to-esm' ? '.js' : '.tsx';
+          const newFilePath = result.filePath.replace(/\.[^.]+$/, newExt);
           const fullPath = path.join(project.localPath, newFilePath);
           if (fs.existsSync(fullPath)) {
             fs.unlinkSync(fullPath);

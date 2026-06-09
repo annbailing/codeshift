@@ -17,6 +17,7 @@ function ProjectsPage() {
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [inputType, setInputType] = useState<'github' | 'local'>('local');
+  const [error, setError] = useState('');
 
   useEffect(() => {
     fetchProjects();
@@ -29,6 +30,7 @@ function ProjectsPage() {
       setProjects(Array.isArray(list) ? list : []);
     } catch (error) {
       console.error('获取项目列表失败:', error);
+      setError('获取项目列表失败，请检查后端服务是否启动');
     }
   };
 
@@ -37,13 +39,15 @@ function ProjectsPage() {
     if (!name || !repoUrl) return;
 
     setLoading(true);
+    setError('');
     try {
       await axios.post('/api/projects', { name, repoUrl });
       setName('');
       setRepoUrl('');
       fetchProjects();
-    } catch (error) {
+    } catch (error: any) {
       console.error('创建项目失败:', error);
+      setError(error.response?.data?.error?.message || '创建项目失败');
     } finally {
       setLoading(false);
     }
@@ -66,6 +70,13 @@ function ProjectsPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">项目列表</h1>
+
+      {/* 错误提示 */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-6">
+          <p className="text-red-600">{error}</p>
+        </div>
+      )}
 
       {/* 创建项目表单 */}
       <div className="bg-white shadow rounded-lg p-6 mb-6">
@@ -110,7 +121,7 @@ function ProjectsPage() {
               value={repoUrl}
               onChange={(e) => setRepoUrl(e.target.value)}
               className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2"
-              placeholder={inputType === 'local' ? 'D:\trae-work\mistake-hunter' : 'https://github.com/user/repo'}
+              placeholder={inputType === 'local' ? 'D:\\trae-work\\mistake-hunter' : 'https://github.com/user/repo'}
             />
           </div>
           <button

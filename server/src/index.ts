@@ -13,10 +13,11 @@ if (process.env.TRUST_PROXY === '1') {
 
 const PORT = config.port || 3001;
 
-// 未捕获异常处理
+// 未捕获异常处理：记录日志后尽快退出（Node.js官方建议）
 process.on('uncaughtException', (err) => {
   console.error('未捕获异常:', err);
-  // 不立即退出，等待当前请求处理完
+  // 给1秒处理当前请求，然后强制退出
+  setTimeout(() => process.exit(1), 1000);
 });
 
 process.on('unhandledRejection', (reason) => {

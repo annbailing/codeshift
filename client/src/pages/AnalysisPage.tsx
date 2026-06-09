@@ -125,6 +125,32 @@ function AnalysisPage() {
               <p className="text-gray-700">{result.aiSummary}</p>
             </div>
           )}
+          {result.suggestions?.length > 0 && (
+            <div className="bg-green-50 p-4 rounded mt-4">
+              <h3 className="font-medium mb-2">迁移建议</h3>
+              <ul className="list-disc list-inside text-gray-700 space-y-1">
+                {result.suggestions.map((s: string, i: number) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {result.risks?.length > 0 && (
+            <div className="bg-yellow-50 p-4 rounded mt-4">
+              <h3 className="font-medium mb-2">风险评估</h3>
+              <ul className="list-disc list-inside text-gray-700 space-y-1">
+                {result.risks.map((r: string, i: number) => (
+                  <li key={i}>{r}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {result.estimatedTime && (
+            <div className="bg-purple-50 p-4 rounded mt-4">
+              <h3 className="font-medium mb-2">预计耗时</h3>
+              <p className="text-gray-700">{result.estimatedTime}</p>
+            </div>
+          )}
         </div>
       )}
     </div>

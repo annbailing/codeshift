@@ -25,7 +25,7 @@ export class ProjectService {
   private workspaceDir: string;
 
   constructor() {
-    this.workspaceDir = path.resolve(__dirname, '../../workspaces');
+    this.workspaceDir = path.resolve(__dirname, config.workspace.dir);
     if (!fs.existsSync(this.workspaceDir)) {
       fs.mkdirSync(this.workspaceDir, { recursive: true });
     }

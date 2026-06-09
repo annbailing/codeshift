@@ -129,6 +129,12 @@ export class CodeTransformer {
       "import { $1 } from '$2'"
     );
 
+    // var/let/const xxx = module.exports = yyy → const xxx = yyy\nexport default xxx
+    result = result.replace(
+      /(?:var|let|const)\s+(\w+)\s*=\s*module\.exports\s*=\s*(.+?)(?:;|$)/gm,
+      'const $1 = $2;\nexport default $1'
+    );
+
     // module.exports = xxx → export default xxx
     result = result.replace(
       /module\.exports\s*=\s*/g,
@@ -346,12 +352,16 @@ export class CodeTransformer {
       return returnTypes.keys().next().value!;
     }
 
-    // 多个不同返回类型：使用第一个return的类型（最常见的情况）
-    const firstReturn = returnStatements[0];
-    const expr = firstReturn.getExpression();
-    if (!expr) return 'void';
-
-    return this.inferTypeFromInitializer(expr);
+    // 多个不同返回类型：使用出现频率最高的类型
+    let maxCount = 0;
+    let mostFrequentType = 'unknown';
+    for (const [type, count] of returnTypes) {
+      if (count > maxCount) {
+        maxCount = count;
+        mostFrequentType = type;
+      }
+    }
+    return mostFrequentType;
   }
 
   /**
@@ -547,7 +557,26 @@ export class CodeTransformer {
       }
     }
 
-    return result.join('\n');
+    // 清理重复的export default（只保留最后一个）
+    const exportDefaultPositions: number[] = [];
+    for (let i = 0; i < result.length; i++) {
+      if (result[i].trim().startsWith('export default ')) {
+        exportDefaultPositions.push(i);
+      }
+    }
+
+    if (exportDefaultPositions.length > 1) {
+      // 找到最后一个 export default 的位置
+      const lastExportIndex = exportDefaultPositions[exportDefaultPositions.length - 1];
+      // 移除前面的 export default
+      for (let i = 0; i < lastExportIndex; i++) {
+        if (result[i].trim().startsWith('export default ')) {
+          result[i] = '';
+        }
+      }
+    }
+
+    return result.join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
   /**

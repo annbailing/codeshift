@@ -48,6 +48,13 @@ function App() {
             <Route path="/" element={<ProjectsPage />} />
             <Route path="/analysis" element={<AnalysisPage />} />
             <Route path="/migration" element={<MigrationPage />} />
+            <Route path="*" element={
+              <div className="text-center py-20">
+                <h2 className="text-2xl font-bold text-gray-700 mb-2">404</h2>
+                <p className="text-gray-500">页面不存在</p>
+                <Link to="/" className="mt-4 inline-block text-blue-600 hover:underline">返回首页</Link>
+              </div>
+            } />
           </Routes>
         </main>
       </div>

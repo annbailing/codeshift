@@ -1,8 +1,6 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import path from 'path';
-import fs from 'fs';
 
 import { errorHandler } from './middlewares/errorHandler';
 import { apiLimiter } from './middlewares/rateLimiter';
@@ -29,12 +27,6 @@ app.use(cors({
 // 请求体解析
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// 创建临时工作目录
-const workDir = path.resolve(__dirname, '../workspaces');
-if (!fs.existsSync(workDir)) {
-  fs.mkdirSync(workDir, { recursive: true });
-}
 
 // 限流
 app.use('/api', apiLimiter);
